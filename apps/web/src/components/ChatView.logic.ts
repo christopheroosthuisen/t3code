@@ -1330,7 +1330,22 @@ export function formatOutgoingPrompt(params: {
 }): string {
   const caps = getProviderModelCapabilities(params.models, params.model, params.provider);
   const promptEffort = resolvePromptInjectedEffort(caps, params.effort);
-  return applyClaudePromptEffortPrefix(params.text, promptEffort);
+  const swarm = /^\s*\/swarm(?:\s+|$)/u.exec(params.text);
+  if (!swarm) return applyClaudePromptEffortPrefix(params.text, promptEffort);
+
+  const goal = params.text.slice(swarm[0].length).trim();
+  if (!goal)
+    return mSource(msg("Ask me what project goal to run with /swarm before starting workers."));
+  return applyClaudePromptEffortPrefix(
+    [
+      "Swarm Mode. Use orchestrator_capabilities and swarm_start (search deferred tools if needed).",
+      "Divide the goal into independent assignments across all eligible provider instances unless I limit them. Give each a self-contained brief without secrets. Use one worker per instance, at most 12 per batch, with a fresh batchId per wave. Workers start from HEAD without uncommitted edits.",
+      "If swarm_start is unavailable, stop and report it. Report failed launches. Follow each returned task like delegate_task. After completion, review worker commits, integrate compatible changes on a separate local branch and test them together. Preserve local work. Report conflicts and unfinished work. Do not publish without authorization.",
+      "Goal",
+      goal,
+    ].join("\n\n"),
+    promptEffort,
+  );
 }
 
 export function isCompactCommandMessage(message: ChatMessage): boolean {

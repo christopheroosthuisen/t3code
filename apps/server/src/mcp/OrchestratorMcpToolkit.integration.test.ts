@@ -309,6 +309,15 @@ describe("orchestrator MCP toolkit", () => {
               Effect.provideService(McpSchema.McpServerClient, client),
             );
 
+        const invalidBatch = yield* invoke("swarm_start", {
+          batchId: "duplicate",
+          workers: [
+            { providerInstanceId: codexInstanceId, task: "First" },
+            { providerInstanceId: codexInstanceId, task: "Second" },
+          ],
+        });
+        expect(JSON.stringify(invalidBatch.content)).toContain("at most once");
+
         const delegationStartSequence = yield* orchestrator.getThreadEventSequence(parentThreadId);
         const delegatedCall = yield* invoke("delegate_task", {
           task: delegatedPrompt,

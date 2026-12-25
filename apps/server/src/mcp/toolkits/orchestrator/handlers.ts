@@ -1,3 +1,4 @@
+import { launchSwarm } from "./swarm.ts";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
@@ -24,6 +25,20 @@ const UNMATCHED_WAIT_CODES = {
 } as const;
 
 const handlers = {
+  swarm_start: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const { providers } = yield* service.capabilities(scope);
+      const eligible = new Set(
+        providers.filter((p) => p.canRunCrossProviderChildTask).map((p) => p.providerInstanceId),
+      );
+      const workers = yield* launchSwarm(input, eligible, (request) =>
+        service.delegateTask(scope, request),
+      );
+      return { workers };
+    }),
+  ),
   orchestrator_capabilities: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;

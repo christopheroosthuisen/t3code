@@ -1,3 +1,4 @@
+import { SwarmInput } from "./swarm.ts";
 import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   OrchestrationV2StopWorkflowInput,
@@ -96,6 +97,28 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
+
+const SwarmTool = Tool.make("swarm_start", {
+  description:
+    "For /swarm. Launch independent assignments concurrently in isolated Git worktrees. One per eligible provider instance. Use a fresh batchId per wave, reuse only for identical retries. No secrets. Track results like delegate_task.",
+  parameters: SwarmInput,
+  success: Schema.Struct({
+    workers: Schema.Array(
+      Schema.Struct({
+        providerInstanceId: Schema.String,
+        result: Schema.optional(OrchestratorMcpDelegateTaskResult),
+        error: Schema.optional(Schema.String),
+      }),
+    ),
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Launch swarm")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const DelegateTaskTool = Tool.make("delegate_task", {
   description:
@@ -405,6 +428,7 @@ const EnvironmentUnlinkTool = Tool.make("t3_environment_unlink", {
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
+  SwarmTool,
   TaskStatusTool,
   TaskCancelTool,
   WorkflowStopTool,
